@@ -1,4 +1,5 @@
 import atlas, { ControlPosition } from "azure-maps-control";
+import { isVineyardBoundary, isVineyardFill } from "../../data-processing/add-functions";
 
 export function addMapControls(map: atlas.Map) {
     // Add zoom/rotation controls
@@ -21,12 +22,25 @@ export function addMapControls(map: atlas.Map) {
 }
 
 export function adjustLayerOrder(map: atlas.Map) {
-    // move the basemap "labels" layer to be before the current topmost layer
     const layers = map.layers.getLayers();
-    const layerBelowTop = layers[layers.length - 2];
+    const hillshade = layers.find(layer => layer.getId() === 'ign-hillshade');
+    if (!hillshade) return; // A style change can precede initial layer setup.
 
-    if (layerBelowTop) {
-        map.layers.move("labels", layerBelowTop); // inserts "labels" before the top layer (i.e. makes labels topmost)
+    // Insert before the first available road/label group. Imagery may have neither.
+    const before = layers.find(layer => ['transit', 'labels', 'labels_places'].includes(layer.getId()));
+    for (const layer of [...layers.filter(isVineyardFill), hillshade, ...layers.filter(isVineyardBoundary)]) {
+        map.layers.move(layer, before);
+    }
+
+    // Moving without an anchor appends to the top, preserving order within each group.
+    for (const layer of layers) {
+        const id = layer.getId();
+        if (id.startsWith('label-layer-') && id !== 'label-layer-places') {
+            map.layers.move(layer);
+        }
+    }
+    for (const id of ['label-layer-places', 'markers-layer']) {
+        if (layers.some(layer => layer.getId() === id)) map.layers.move(id);
     }
 }
 

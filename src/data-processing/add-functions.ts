@@ -122,8 +122,7 @@ export function addFeatureSet(map: atlas.Map, featureSet: any, layerOpacity: num
     addRegionLayers(map, dataSources['Grand Cru'], featureSet.name, 'Grand Cru', grandCruColors, layerOpacity);
     addRegionLayers(map, dataSources['Grand Cru L2'], featureSet.name, 'Grand Cru L2', grandCruVarietalColors, layerOpacity);
 
-    // Add label layers last so they are on top.
-    // Note: none for village level
+    // Village level has no vineyard labels.
     if (featureSet.name === 'bordeaux') {
         addRegionLabelLayer(map, dataSources[''], featureSet.name + 'Unclassified', 11);
         addRegionLabelLayer(map, dataSources['Subregional'], featureSet.name + 'Subregional', 11);
@@ -133,6 +132,16 @@ export function addFeatureSet(map: atlas.Map, featureSet: any, layerOpacity: num
     addRegionLabelLayer(map, dataSources['Mixed Varietal'], featureSet.name + 'Mixed Varietal', 11);
     addRegionLabelLayer(map, dataSources['Grand Cru'], featureSet.name + 'Grand Cru', 13, true);
     addRegionLabelLayer(map, dataSources['Grand Cru L2'], featureSet.name + 'Grand Cru L2', 14, true);
+}
+
+export function isVineyardFill(layer: atlas.layer.Layer): layer is atlas.layer.PolygonLayer {
+    const id = layer.getId();
+    return layer instanceof atlas.layer.PolygonLayer &&
+        (id.startsWith('region-layer-') || (id.startsWith('layer-') && id.endsWith('-Mixed Varietal')));
+}
+
+export function isVineyardBoundary(layer: atlas.layer.Layer): layer is atlas.layer.LineLayer {
+    return layer instanceof atlas.layer.LineLayer && layer.getId().startsWith('line-layer-');
 }
 
 function addMixedLayers(map: atlas.Map, dataSource: atlas.source.DataSource, featureSetName: string, aocLevel: string, layerOpacity: number) {

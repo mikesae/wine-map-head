@@ -8,6 +8,7 @@ interface MapSettings {
     bearing: number;
     mapType: string;
     layerOpacity: number;
+    hillshadeOpacity: number;
     showPlaceNames: boolean;
     showBordeauxLegend: boolean;
     setMapSettings: (settings: Partial<MapSettings>) => void;
@@ -22,6 +23,7 @@ export const useMapStore = create<MapSettings>()(
             bearing: 290,
             mapType: "road_shaded_relief",
             layerOpacity: 100, // Default layer opacity
+            hillshadeOpacity: 0,
             showPlaceNames: false,
             showBordeauxLegend: false,
             setMapSettings: (settings) =>

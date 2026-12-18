@@ -2,7 +2,7 @@ import atlas from "azure-maps-control";
 import 'azure-maps-control/dist/atlas.min.css';
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { addDataSource, addFeatureSet, addFillTemplates, addPlacesLabelLayer, addSymbolLayer } from "../data-processing/add-functions";
+import { addDataSource, addFeatureSet, addFillTemplates, addPlacesLabelLayer, addSymbolLayer, isVineyardBoundary, isVineyardFill } from "../data-processing/add-functions";
 import { useMapStore } from "../hooks/useMapStore";
 import type { AzureMapProps } from "../types/mapping";
 import events from "./events";
@@ -14,9 +14,10 @@ import bordeauxDataUrl from '../assets/data/bordeaux-enriched.json?url';
 const bordeauxBounds = atlas.data.BoundingBox.fromEdges(-1.1, 44, 0.9, 45.5);
 
 const AzureMap: React.FC<AzureMapProps> = ({ markers, regions, places }) => {
+    const showTerrain = useMapStore(state => state.hillshadeOpacity > 0);
     const mapRef = useRef<HTMLDivElement>(null);
     const [bordeauxStatus, setBordeauxStatus] = useState<'idle' | 'loading' | 'error'>('idle');
-    const { center, zoom, bearing, pitch, mapType, layerOpacity, showPlaceNames } = useMapStore();
+    const { center, zoom, bearing, pitch, mapType } = useMapStore();
 
     useEffect(() => {
         if (!mapRef.current) return;
@@ -49,6 +50,7 @@ const AzureMap: React.FC<AzureMapProps> = ({ markers, regions, places }) => {
         map.popups.add(popup);
 
         const bordeauxRequest = new AbortController();
+        let unsubscribeTerrain: (() => void) | undefined;
         let disposed = false;
         let bordeauxLoaded = false;
         let bordeauxLoading = false;
@@ -70,12 +72,6 @@ const AzureMap: React.FC<AzureMapProps> = ({ markers, regions, places }) => {
                 if (disposed) return;
 
                 addFeatureSet(map, bordeaux, useMapStore.getState().layerOpacity);
-                // Keep newly loaded polygons below wine markers and place names.
-                map.layers.getLayers().forEach((layer) => {
-                    if (layer.getId().includes('bordeaux')) {
-                        map.layers.move(layer, 'markers-layer');
-                    }
-                });
                 bordeauxLoaded = true;
                 adjustLayerOrder(map);
                 setBordeauxStatus('idle');
@@ -111,16 +107,10 @@ const AzureMap: React.FC<AzureMapProps> = ({ markers, regions, places }) => {
             });
         }
 
-        function updateLayerOpacityInStore(opacity: number) {
-            useMapStore.getState().setMapSettings({
-                layerOpacity: opacity,
-            });
-        }
-
-        function updateMapTypeInStore(event: atlas.StyleChangedEvent) {
-            useMapStore.getState().setMapSettings({
-                mapType: event.style,
-            });
+        function handleStyleChanged() {
+            adjustLayerOrder(map);
+            const style = map.getStyle().style;
+            if (style) useMapStore.getState().setMapSettings({ mapType: style });
         }
 
         // trap map zoom, pan, and bearing changes to update the store
@@ -139,7 +129,7 @@ const AzureMap: React.FC<AzureMapProps> = ({ markers, regions, places }) => {
         map.events.add('wheel', () => {
             updateMapSettings();
         });
-        map.events.add('stylechanged', updateMapTypeInStore);
+        map.events.add('stylechanged', handleStyleChanged);
 
         let mouseDownPosition: [number, number] | null = null;
         const CLICK_THRESHOLD = 5; // Maximum distance in pixels to consider it a click
@@ -207,8 +197,28 @@ const AzureMap: React.FC<AzureMapProps> = ({ markers, regions, places }) => {
             await addFillTemplates(map);
             if (disposed) return;
 
+            const { layerOpacity, hillshadeOpacity, showPlaceNames } = useMapStore.getState();
             regions.forEach((region) => {
                 addFeatureSet(map, region, layerOpacity);
+            });
+
+            const terrain = new atlas.layer.TileLayer({
+                tileUrl: 'https://data.geopf.fr/wmts?SERVICE=WMTS&VERSION=1.0.0&REQUEST=GetTile'
+                    + '&LAYER=IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.SHADOW'
+                    + '&STYLE=normal&FORMAT=image/png&TILEMATRIXSET=PM_0_18'
+                    + '&TILEMATRIX={z}&TILECOL={x}&TILEROW={y}',
+                tileSize: 256,
+                maxSourceZoom: 18,
+                bounds: atlas.data.BoundingBox.fromEdges(-5.2, 41.3, 9.7, 51.2),
+                opacity: hillshadeOpacity / 100,
+                visible: hillshadeOpacity > 0,
+            }, 'ign-hillshade');
+            map.layers.add(terrain);
+            unsubscribeTerrain = useMapStore.subscribe((state, previous) => {
+                const value = state.hillshadeOpacity;
+                if (value !== previous.hillshadeOpacity) {
+                    terrain.setOptions({ opacity: value / 100, visible: value > 0 });
+                }
             });
 
             const myMarkersDataSource = addDataSource(map, markers, "markers");
@@ -233,37 +243,32 @@ const AzureMap: React.FC<AzureMapProps> = ({ markers, regions, places }) => {
             });
         };
 
-        events.on('recenter', handleRecenter);
-        events.on('setLayerOpacity', (opacity: number) => {
+        function handleLayerOpacity(opacity: number) {
             updateLayerOpacity(map, opacity);
-            updateLayerOpacityInStore(opacity);
-        });
-        events.on('togglePlaceNames', (showPlaceNames: boolean) => {
-            let labelsLayer: any | null = null;
-            const allLayers = map.layers.getLayers();
-            allLayers.forEach((layer) => {
-                const id = layer.getId();
-                if (id === 'label-layer-places') {
-                    labelsLayer = layer;
-                }
-            });
+            useMapStore.getState().setMapSettings({ layerOpacity: opacity });
+        }
 
-            if (labelsLayer) {
-                labelsLayer.setOptions({
-                    visible: showPlaceNames
-                });
+        function handlePlaceNames(showPlaceNames: boolean) {
+            const layer = map.layers.getLayerById('label-layer-places');
+            if (layer instanceof atlas.layer.SymbolLayer) {
+                layer.setOptions({ visible: showPlaceNames });
             }
+            useMapStore.getState().setMapSettings({ showPlaceNames });
+        }
 
-            useMapStore.getState().setMapSettings({
-                showPlaceNames: showPlaceNames,
-            });
-        });
+        events.on('recenter', handleRecenter);
+        events.on('setLayerOpacity', handleLayerOpacity);
+        events.on('togglePlaceNames', handlePlaceNames);
 
         return () => {
             disposed = true;
+            unsubscribeTerrain?.();
             bordeauxRequest.abort();
+            map.events.remove('stylechanged', handleStyleChanged);
             map.events.remove('moveend', loadBordeauxIfVisible);
             events.off('recenter', handleRecenter);
+            events.off('setLayerOpacity', handleLayerOpacity);
+            events.off('togglePlaceNames', handlePlaceNames);
             infoToolRoot?.unmount();
             map.dispose();
         }
@@ -271,6 +276,12 @@ const AzureMap: React.FC<AzureMapProps> = ({ markers, regions, places }) => {
 
     return <>
         <div ref={mapRef} id="map" />
+        {showTerrain && (
+            <a className="absolute bottom-7 right-2 z-10 bg-white/90 px-1 text-xs text-gray-800"
+                href="https://cartes.gouv.fr/" target="_blank" rel="noreferrer">
+                Relief © IGN France
+            </a>
+        )}
         {bordeauxStatus !== 'idle' && (
             <div role="status" className="absolute top-2 left-1/2 -translate-x-1/2 z-40 rounded-lg bg-white px-3 py-2 text-sm text-gray-700 shadow-md">
                 {bordeauxStatus === 'loading' ? 'Loading Bordeaux polygons…' : 'Unable to load Bordeaux polygons. Move the map to retry.'}
@@ -280,22 +291,13 @@ const AzureMap: React.FC<AzureMapProps> = ({ markers, regions, places }) => {
 };
 
 function updateLayerOpacity(map: atlas.Map, opacity: number) {
-    const layers = map.layers.getLayers();
-    // walk layers and set opacity for relevant layers
-    layers.forEach((layer) => {
-        const id = layer.getId();
-        if (id.includes('region-layer-')) {
-            layer.setOptions({
-                fillOpacity: opacity / 100
-            });
-        } else if (id.includes('line-layer-')) {
-            layer.setOptions({
-                strokeOpacity: opacity / 100
-            });
-        } else if (id === 'labels') {
-            console.log(`Layer ${id} found`);
+    for (const layer of map.layers.getLayers()) {
+        if (isVineyardFill(layer)) {
+            layer.setOptions({ fillOpacity: opacity / 100 });
+        } else if (isVineyardBoundary(layer)) {
+            layer.setOptions({ strokeOpacity: opacity / 100 });
         }
-    });
+    }
 }
 
 export default AzureMap;

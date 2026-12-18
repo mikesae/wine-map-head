@@ -9,6 +9,8 @@ export const MapSettings: React.FC = () => {
     const [layerOpacity, setLayerOpacity] = useState(useMapStore.getState().layerOpacity)
     const [showPlaceNames, setShowPlaceNames] = useState(useMapStore.getState().showPlaceNames);
 
+    const hillshade = useMapStore(state => state.hillshadeOpacity);
+
     const toggleMapSettings = () => {
         setIsMapSettingsVisible(!isMapSettingsVisible)
     }
@@ -52,6 +54,15 @@ export const MapSettings: React.FC = () => {
                         />
                         Opacity:&nbsp;
                         <span id="opacity-value" className="text-gray-600">{layerOpacity}</span>
+                        <label className="mt-2 block text-sm">
+                            IGN hillshade · {hillshade ? hillshade + '%' : 'Off'}
+                            <input type="range" min="0" max="100" step="5"
+                                className="block w-full" value={hillshade}
+                                onChange={e => useMapStore.getState().setMapSettings({
+                                    hillshadeOpacity: e.currentTarget.valueAsNumber,
+                                })}
+                            />
+                        </label>
                         <div className="flex items-center mt-2">
                             <input
                                 type="checkbox"
