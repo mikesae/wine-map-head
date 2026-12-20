@@ -1,5 +1,5 @@
 import atlas from "azure-maps-control";
-import { bordeauxLevelColors, grandCruVarietalColors, premierCruVarietalColors, villageVarietalColors } from "../types/legendColors";
+import { bordeauxLevelColors, champagneCruColors, grandCruVarietalColors, premierCruVarietalColors, villageVarietalColors } from "../types/legendColors";
 import type { Marker } from "../types/mapping";
 
 export function addDataSource(map: atlas.Map, markers: Marker[], sourceId: string): any {
@@ -184,22 +184,37 @@ export async function addFillTemplates(map: atlas.Map) {
 }
 
 function addRegionLayers(map: atlas.Map, dataSource: atlas.source.DataSource, featureSetName: string, aocLevel: string, colors: any, layerOpacity: number) {
-    // Add a polygon layer
-    map.layers.add(new atlas.layer.PolygonLayer(dataSource, "region-layer-" + featureSetName + '-' + aocLevel, {
-        fillColor: [
-            'case',
-            ['==', ['get', 'varietal'], 'Chardonnay'], colors.Chardonnay,
-            ['==', ['get', 'varietal'], 'Pinot Noir'], colors.PinotNoir,
-            ['==', ['get', 'varietal'], 'Aligoté'], colors.Aligote,
-            ['==', ['get', 'main_varietal'], 'semillon'], colors.Chardonnay,
-            ['==', ['get', 'main_varietal'], 'mixed'], colors.Mixed ?? colors.PinotNoir,
-            // Default color
-            'transparent'
-        ],
+    addVineyardLayers(map, dataSource, featureSetName + '-' + aocLevel, layerOpacity, [
+        'case',
+        ['==', ['get', 'varietal'], 'Chardonnay'], colors.Chardonnay,
+        ['==', ['get', 'varietal'], 'Pinot Noir'], colors.PinotNoir,
+        ['==', ['get', 'varietal'], 'Aligoté'], colors.Aligote,
+        ['==', ['get', 'main_varietal'], 'semillon'], colors.Chardonnay,
+        ['==', ['get', 'main_varietal'], 'mixed'], colors.Mixed ?? colors.PinotNoir,
+        // Default color
+        'transparent'
+    ]);
+}
+
+export function addChampagne(map: atlas.Map, data: atlas.data.FeatureCollection, opacity: number) {
+    const source = new atlas.source.DataSource('champagne');
+    map.sources.add(source);
+    source.add(data);
+    const [first, ...remaining] = Object.entries(champagneCruColors);
+    addVineyardLayers(map, source, 'champagne', opacity, [
+        'match', ['get', 'cru'], ...first, ...remaining.flat(), '#CCCCCC'
+    ]);
+    addRegionLabelLayer(map, source, 'champagne', 12);
+}
+
+function addVineyardLayers(map: atlas.Map, dataSource: atlas.source.DataSource, name: string,
+    layerOpacity: number, fillColor: atlas.PolygonLayerOptions['fillColor']) {
+    map.layers.add(new atlas.layer.PolygonLayer(dataSource, 'region-layer-' + name, {
+        fillColor,
         fillOpacity: layerOpacity / 100
     }));
     // Add a line layer for polygon borders
-    map.layers.add(new atlas.layer.LineLayer(dataSource, "line-layer-" + featureSetName + '-' + aocLevel, {
+    map.layers.add(new atlas.layer.LineLayer(dataSource, 'line-layer-' + name, {
         strokeColor: '#BBBBBB',
         strokeWidth: 1,
         strokeOpacity: layerOpacity / 100,

@@ -59,6 +59,7 @@ const InfoTool: React.FC<InfoToolProps> = ({ shape, event }) => {
             {title && <h3>{title}</h3>}
             {appellation && <h3>{appellation}</h3>}
             {climat && <h3>{climat}</h3>}
+            {typeof props?.cru === 'string' && <h3>{props.cru}</h3>}
             {aocLevel && <h3>{aocLevel}</h3>}
             {region && <h3>{region}</h3>}
             {subregion && <h3>{subregion}</h3>}

@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { bordeauxLevelColors, villageVarietalColors, vinsBlancs, vinsRouges } from "../types/legendColors"
+import { bordeauxLevelColors, champagneCruColors, villageVarietalColors, vinsBlancs, vinsRouges } from "../types/legendColors"
 import { CircleX, Layers } from "lucide-react"
 import { useMapStore } from "../hooks/useMapStore"
 
@@ -57,7 +57,8 @@ const LegendRow = ({ label, color, hatchColor }: { label: string; color?: string
 
 export const MapLegend: React.FC = () => {
     const [isLegendVisible, setIsLegendVisible] = useState(false)
-    const showBordeauxLegend = useMapStore((state) => state.showBordeauxLegend)
+    const champagneCrus = useMapStore(state => state.champagneCrus)
+    const legendRegion = useMapStore(state => state.legendRegion)
 
     const toggleLegend = () => {
         setIsLegendVisible(!isLegendVisible)
@@ -87,7 +88,16 @@ export const MapLegend: React.FC = () => {
                             <CircleX className="w-5 h-5 text-gray-500" />
                         </button>
                     </div>
-                    {showBordeauxLegend ? (
+                    {legendRegion === 'Champagne' && champagneCrus.length > 0 ? (
+                        <div className="min-w-52">
+                            <div className="py-1 text-sm text-gray-700">Champagne · Crus</div>
+                            <div className="max-h-[55vh] overflow-y-auto overscroll-contain pr-1">
+                                {champagneCrus.map(cru => (
+                                    <LegendRow key={cru} label={cru} color={champagneCruColors[cru]} />
+                                ))}
+                            </div>
+                        </div>
+                    ) : legendRegion === 'Bordeaux' ? (
                         <div className="space-y-1">
                             <div className="py-1 text-sm text-gray-700">Bordeaux</div>
                             <LegendRow label="Regional — Bordeaux" color={bordeauxLevelColors.Regional} />

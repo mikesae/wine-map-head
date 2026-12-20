@@ -10,7 +10,8 @@ interface MapSettings {
     layerOpacity: number;
     hillshadeOpacity: number;
     showPlaceNames: boolean;
-    showBordeauxLegend: boolean;
+    legendRegion: 'Bordeaux' | 'Champagne' | undefined;
+    champagneCrus: string[];
     setMapSettings: (settings: Partial<MapSettings>) => void;
 }
 
@@ -25,7 +26,8 @@ export const useMapStore = create<MapSettings>()(
             layerOpacity: 100, // Default layer opacity
             hillshadeOpacity: 0,
             showPlaceNames: false,
-            showBordeauxLegend: false,
+            legendRegion: undefined,
+            champagneCrus: [],
             setMapSettings: (settings) =>
                 set((state) => ({
                     ...state,
@@ -33,6 +35,16 @@ export const useMapStore = create<MapSettings>()(
                 }))
         }),
         {
+            partialize: state => ({
+                center: state.center,
+                zoom: state.zoom,
+                bearing: state.bearing,
+                pitch: state.pitch,
+                mapType: state.mapType,
+                layerOpacity: state.layerOpacity,
+                hillshadeOpacity: state.hillshadeOpacity,
+                showPlaceNames: state.showPlaceNames,
+            }),
             name: 'map-settings', // Key for localStorage
             storage: createJSONStorage(() => localStorage) // Use localStorage to persist state
         }
