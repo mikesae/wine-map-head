@@ -2,6 +2,10 @@
 
 The app reads its version from [package.json](./package.json) at build time.
 
+## 1.8.1
+
+- Added champagnes to my wine list.
+
 ## 1.8.0
 
 - Added 2,321 Champagne lieux-dits across 59 villages. The map loads the polygons on demand, colors them by village and labels them by lieu-dit.

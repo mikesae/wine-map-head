@@ -765,5 +765,77 @@
         "aoc_level": "Village",
         "latitude": 47.273965696557184,
         "longitude": 4.979105019395234
+    },
+    {
+        "name": "Louis Roederer",
+        "main_varietal": "Sparkling",
+        "appellation": "Champagne",
+        "country": "France",
+        "latitude": 49.260154,
+        "longitude": 4.035881
+    },
+    {
+        "name": "Vilmart & Cie",
+        "main_varietal": "Sparkling",
+        "appellation": "Champagne",
+        "country": "France",
+        "latitude": 49.1646875,
+        "longitude": 4.0440625
+    },
+    {
+        "name": "Gatinois",
+        "main_varietal": "Sparkling",
+        "appellation": "Champagne",
+        "country": "France",
+        "latitude": 49.055455,
+        "longitude": 4.004383
+    },
+    {
+        "name": "Laherte Fr\u00e8res",
+        "main_varietal": "Sparkling",
+        "appellation": "Champagne",
+        "country": "France",
+        "latitude": 49.003459,
+        "longitude": 3.929629
+    },
+    {
+        "name": "Deutz",
+        "main_varietal": "Sparkling",
+        "appellation": "Champagne",
+        "country": "France",
+        "latitude": 49.056595,
+        "longitude": 4.003816
+    },
+    {
+        "name": "Andr\u00e9 Clouet",
+        "main_varietal": "Sparkling",
+        "appellation": "Champagne",
+        "country": "France",
+        "latitude": 49.0783125,
+        "longitude": 4.1463125
+    },
+    {
+        "name": "Drappier",
+        "main_varietal": "Sparkling",
+        "appellation": "Champagne",
+        "country": "France",
+        "latitude": 48.1696875,
+        "longitude": 4.6534375
+    },
+    {
+        "name": "Telmont",
+        "main_varietal": "Sparkling",
+        "appellation": "Champagne",
+        "country": "France",
+        "latitude": 49.0718125,
+        "longitude": 3.8853125
+    },
+    {
+        "name": "Nicolo & Paradis",
+        "main_varietal": "Sparkling",
+        "appellation": "Champagne",
+        "country": "France",
+        "latitude": 48.2651875,
+        "longitude": 4.6519375
     }
 ]
