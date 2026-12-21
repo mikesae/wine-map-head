@@ -2,7 +2,7 @@ import atlas from "azure-maps-control";
 import 'azure-maps-control/dist/atlas.min.css';
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { addChampagne, addDataSource, addFeatureSet, addFillTemplates, addPlacesLabelLayer, addSymbolLayer, isVineyardBoundary, isVineyardFill } from "../data-processing/add-functions";
+import { addChampagne, addDataSource, addFeatureSet, addFillTemplates, addPlacesLabelLayer, addRivers, addSymbolLayer, isVineyardBoundary, isVineyardFill } from "../data-processing/add-functions";
 import { useMapStore } from "../hooks/useMapStore";
 import type { AzureMapProps } from "../types/mapping";
 import events from "./events";
@@ -10,6 +10,7 @@ import InfoTool from "./InfoTool";
 import { addMapControls, adjustLayerOrder, createMap } from "./mapping/controls";
 import bordeauxDataUrl from '../assets/data/bordeaux-enriched.json?url';
 import champagneDataUrl from '../assets/data/champagne-enriched.json?url';
+import riversDataUrl from '../assets/data/france-major-rivers.geojson?url';
 
 // Test each envelope before downloading the region's polygons.
 const lazyRegions = [
@@ -59,7 +60,21 @@ const AzureMap: React.FC<AzureMapProps> = ({ markers, regions, places }) => {
         const requests = new AbortController();
         const requested = new Set<LazyRegion>();
         let unsubscribeTerrain: (() => void) | undefined;
+        let updateRiverLabels: (() => void) | undefined;
         let disposed = false;
+
+        async function loadRivers() {
+            try {
+                const response = await fetch(riversDataUrl, { signal: requests.signal });
+                if (!response.ok) throw new Error(`River data request failed: ${response.status}`);
+                const data: atlas.data.FeatureCollection = await response.json();
+                if (disposed) return;
+                updateRiverLabels = addRivers(map, data);
+                adjustLayerOrder(map);
+            } catch (error) {
+                if (!disposed) console.error('Error loading rivers:', error);
+            }
+        }
 
         async function loadRegion(region: LazyRegion) {
             const { name, url, add } = region;
@@ -141,6 +156,7 @@ const AzureMap: React.FC<AzureMapProps> = ({ markers, regions, places }) => {
         // trap map zoom, pan, and bearing changes to update the store
         map.events.add('moveend', () => {
             updateMapSettings();
+            updateRiverLabels?.();
         });
         map.events.add('zoomend', () => {
             updateMapSettings();
@@ -256,6 +272,7 @@ const AzureMap: React.FC<AzureMapProps> = ({ markers, regions, places }) => {
             adjustLayerOrder(map);
             map.events.add('moveend', loadVisibleRegions);
             map.events.add('idle', updateChampagneLegend);
+            loadRivers();
             loadVisibleRegions();
         });
 

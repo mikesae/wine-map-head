@@ -28,7 +28,8 @@ export function adjustLayerOrder(map: atlas.Map) {
 
     // Insert before the first available road/label group. Imagery may have neither.
     const before = layers.find(layer => ['transit', 'labels', 'labels_places'].includes(layer.getId()));
-    for (const layer of [...layers.filter(isVineyardFill), hillshade, ...layers.filter(isVineyardBoundary)]) {
+    const rivers = layers.filter(layer => layer.getId().startsWith('rivers-'));
+    for (const layer of [...rivers, ...layers.filter(isVineyardFill), hillshade, ...layers.filter(isVineyardBoundary)]) {
         map.layers.move(layer, before);
     }
 

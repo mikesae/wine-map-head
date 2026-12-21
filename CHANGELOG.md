@@ -2,6 +2,11 @@
 
 The app reads its version from [package.json](./package.json) at build time.
 
+## 1.8.2
+
+- Added France’s major rivers and the Gironde estuary in blue beneath vineyard polygons.
+- River names stay horizontal as you pan and zoom, with up to two labels per river in view.
+
 ## 1.8.1
 
 - Added champagnes to my wine list.

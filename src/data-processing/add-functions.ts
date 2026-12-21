@@ -196,6 +196,103 @@ function addRegionLayers(map: atlas.Map, dataSource: atlas.source.DataSource, fe
     ]);
 }
 
+function riverLabelPoints(map: atlas.Map, data: atlas.data.FeatureCollection) {
+    const bounds = map.getCamera().bounds;
+    if (!bounds) return [];
+    const { clientWidth, clientHeight } = map.getCanvasContainer();
+    const waterways = new Map<string, { kind: string, path: atlas.data.Position[] }>();
+    for (const { geometry, properties } of data.features) {
+        if (geometry.type !== 'LineString' || !properties.label) continue;
+        const { name, kind } = properties;
+        if (!waterways.has(name)) waterways.set(name, { kind, path: [] });
+        const waterway = waterways.get(name)!;
+        for (const position of (geometry as atlas.data.LineString).coordinates) {
+            if (atlas.data.BoundingBox.containsPosition(bounds, position)) waterway.path.push(position);
+        }
+    }
+
+    const points: atlas.data.Feature<atlas.data.Point, { name: string, kind: string }>[] = [];
+    for (const [name, { kind, path }] of waterways) {
+        if (!path.length) continue;
+        // Limit projection work on long rivers when the whole country is visible.
+        const stride = Math.ceil(path.length / 256);
+        const sample = path.filter((_, i) => i % stride === 0);
+        const visible = map.positionsToPixels(sample)
+            .map(([x, y], i) => ({ x, y, position: sample[i] }))
+            .filter(({ x, y }) => x >= 45 && x <= clientWidth - 45 && y >= 15 && y <= clientHeight - 15);
+        if (!visible.length) continue;
+
+        // Space labels along the wider screen dimension, even when the map rotates.
+        const xs = visible.map(p => p.x);
+        const ys = visible.map(p => p.y);
+        const axis = Math.max(...xs) - Math.min(...xs) > Math.max(...ys) - Math.min(...ys) ? 'x' : 'y';
+        const values = axis === 'x' ? xs : ys;
+        const start = Math.min(...values);
+        const span = Math.max(...values) - start;
+        const fractions = span >= 400 ? [0.25, 0.75] : [0.5];
+        let previous: number | undefined;
+        for (const fraction of fractions) {
+            const target = start + span * fraction;
+            const anchor = visible.reduce((best, p) =>
+                Math.abs(p[axis] - target) < Math.abs(best[axis] - target) ? p : best);
+            if (previous !== undefined && anchor[axis] - previous < 150) continue;
+            previous = anchor[axis];
+            points.push(new atlas.data.Feature(new atlas.data.Point(anchor.position), { name, kind }));
+        }
+    }
+    return points;
+}
+
+export function addRivers(map: atlas.Map, data: atlas.data.FeatureCollection) {
+    const source = new atlas.source.DataSource('rivers');
+    map.sources.add(source);
+    source.add(data);
+
+    const blue = '#3698D4';
+    map.layers.add(new atlas.layer.PolygonLayer(source, 'rivers-estuary', {
+        filter: ['==', ['geometry-type'], 'Polygon'],
+        fillColor: blue
+    }));
+    map.layers.add(new atlas.layer.LineLayer(source, 'rivers-lines', {
+        filter: ['==', ['geometry-type'], 'LineString'],
+        strokeColor: blue,
+        strokeWidth: ['interpolate', ['linear'], ['zoom'], 5, 2, 10, 5, 15, 12]
+    }));
+
+    const textOptions: atlas.TextOptions = {
+        textField: ['case', ['==', ['get', 'kind'], 'river'],
+            ['concat', ['get', 'name'], ' R.'],
+            ['get', 'name']
+        ],
+        color: '#12659A',
+        haloColor: 'white',
+        haloWidth: 1.5,
+        size: 18,
+        rotationAlignment: 'viewport',
+        allowOverlap: false
+    };
+    const labels = new atlas.source.DataSource('rivers-labels');
+    map.sources.add(labels);
+    map.layers.add(new atlas.layer.SymbolLayer(labels, 'rivers-labels-lines', {
+        iconOptions: { image: '' },
+        textOptions: {
+            ...textOptions,
+            size: ['interpolate', ['linear'], ['zoom'], 5, 14, 9, 18]
+        }
+    }));
+    map.layers.add(new atlas.layer.SymbolLayer(source, 'rivers-labels-estuary', {
+        filter: ['all', ['==', ['geometry-type'], 'Point'], ['==', ['get', 'label'], true]],
+        iconOptions: { image: '' },
+        textOptions
+    }));
+
+    function updateLabels() {
+        labels.setShapes(riverLabelPoints(map, data));
+    }
+    updateLabels();
+    return updateLabels;
+}
+
 export function addChampagne(map: atlas.Map, data: atlas.data.FeatureCollection, opacity: number) {
     const source = new atlas.source.DataSource('champagne');
     map.sources.add(source);
